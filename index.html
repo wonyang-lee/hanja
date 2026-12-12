@@ -71,6 +71,12 @@ button:focus-visible, select:focus-visible, input:focus-visible + .tg { outline:
 .hanja { font-family: var(--f-hanja); font-weight: 500; line-height: 1; color: var(--ink); }
 .hanja.xl { font-size: clamp(112px, 22vw, 180px); }
 .hanja.md { font-size: clamp(64px, 12vw, 92px); }
+@media (max-width: 600px) {
+  .card { height: clamp(360px, 62vh, 520px); }
+  .hanja.xl { font-size: clamp(170px, 56vw, 260px); }
+  .hanja.md { font-size: clamp(100px, 30vw, 140px); }
+  .face { gap: 16px; }
+}
 .rd { display: flex; align-items: baseline; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .rd + .rd { margin-top: 2px; }
 .hun { font-size: 1.15rem; color: var(--ink-soft); }
