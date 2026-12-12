@@ -1,0 +1,411 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>한자 플래시카드</title>
+<meta name="claude:search" content="한국어문회 한자능력검정시험 8급부터 1급까지 3,500자를 훈음으로 외우는 플래시카드 앱입니다. 급수를 골라 카드를 뒤집고 알아요/모르겠어요로 표시하면 외운 한자가 브라우저에 저장됩니다. 한자 외우기, 한자 암기 카드, 급수 한자 학습 도구라고도 부릅니다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&display=swap">
+<style>
+/* Layout: 카드가 중심인 2단 구성. 넓은 화면은 카드 + 설정 사이드, 좁은 화면은 카드 아래에 설정. 한자는 명조 계열, 나머지는 고딕. */
+:root {
+  --bg: #e9eef0;
+  --surface: #f9fbfb;
+  --surface-2: #dfe6e9;
+  --ink: #17222b;
+  --ink-soft: #52626d;
+  --line: #c6d1d6;
+  --accent: #1f6b64;
+  --accent-ink: #ffffff;
+  --accent-soft: #cfe5e2;
+  --good: #1f7a46;
+  --bad: #b3382f;
+  --f-hanja: "Noto Serif KR", "Batang", "Songti SC", "Source Han Serif K", serif;
+  --f-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101719; --surface: #182125; --surface-2: #222d32; --ink: #e5edef; --ink-soft: #97a8b0;
+    --line: #2f3d43; --accent: #6fc4b9; --accent-ink: #0c1a18; --accent-soft: #1d3a37;
+    --good: #66c28b; --bad: #ee8b82; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101719; --surface: #182125; --surface-2: #222d32; --ink: #e5edef; --ink-soft: #97a8b0;
+  --line: #2f3d43; --accent: #6fc4b9; --accent-ink: #0c1a18; --accent-soft: #1d3a37;
+  --good: #66c28b; --bad: #ee8b82; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+h1 { font-family: var(--f-hanja); font-size: 1.6rem; margin: 0; letter-spacing: 0.02em; text-wrap: balance; }
+header p { margin: 0; color: var(--ink-soft); font-size: 0.9rem; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible + .tg { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.study { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.meter { display: flex; align-items: center; gap: 12px; font-size: 0.85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; min-width: 40px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
+
+.stage { perspective: 1400px; }
+.card { display: block; width: 100%; height: clamp(300px, 52vh, 420px); background: none; border: 0; padding: 0; position: relative; text-align: center; }
+.inner { position: absolute; inset: 0; transition: transform 0.45s cubic-bezier(.3,.7,.2,1); transform-style: preserve-3d; }
+.card.flipped .inner { transform: rotateY(180deg); }
+.no-anim .inner { transition: none; }
+.face {
+  position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px;
+  box-shadow: 0 1px 0 var(--line), 0 10px 24px -16px rgba(10, 30, 40, 0.35);
+}
+.face.back { transform: rotateY(180deg); }
+.tag { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--ink-soft); letter-spacing: 0.04em; }
+.tag b { color: var(--accent); font-weight: 700; }
+.hanja { font-family: var(--f-hanja); font-weight: 500; line-height: 1; color: var(--ink); }
+.hanja.xl { font-size: clamp(112px, 22vw, 180px); }
+.hanja.md { font-size: clamp(64px, 12vw, 92px); }
+.rd { display: flex; align-items: baseline; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.rd + .rd { margin-top: 2px; }
+.hun { font-size: 1.15rem; color: var(--ink-soft); }
+.eum { font-size: 2rem; font-weight: 700; color: var(--accent); }
+.rd.big .hun { font-size: 1.6rem; color: var(--ink); }
+.rd.big .eum { font-size: 3rem; }
+.meta { font-size: 0.85rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.cue { position: absolute; bottom: 14px; font-size: 0.78rem; color: var(--ink-soft); }
+
+.actions { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 13px 16px; font-weight: 700; min-height: 48px; }
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.no { color: var(--bad); }
+.btn.yes { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.yes:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.btn.ghost { font-weight: 500; color: var(--ink-soft); }
+.hint { margin: 0; font-size: 0.8rem; color: var(--ink-soft); }
+@media (max-width: 520px) { .hint { display: none; } .actions { grid-template-columns: 1fr 1fr; } .btn.ghost { grid-column: 1 / -1; order: 3; } }
+
+.done { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-height: 300px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
+.done h2 { font-family: var(--f-hanja); margin: 0; font-size: 1.5rem; }
+.done .score { font-size: 2.6rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.done p { margin: 0; color: var(--ink-soft); }
+.done .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+
+.settings { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.settings h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); margin: 0 0 8px; font-weight: 700; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 7px 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; line-height: 1.25; min-width: 0; }
+.chip .lv { font-weight: 700; }
+.chip .ct { font-size: 0.74rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.chip[aria-pressed="true"] .lv { color: var(--accent); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; font-size: 0.82rem; }
+.mini:hover { background: var(--surface-2); }
+select { font: inherit; font-size: 0.82rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 8px; max-width: 100%; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg label { position: relative; text-align: center; font-size: 0.88rem; }
+.seg input { position: absolute; opacity: 0; inset: 0; }
+.seg span { display: block; padding: 9px 6px; cursor: pointer; }
+.seg input:checked + span { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -3px; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; }
+.opt input { position: absolute; opacity: 0; }
+.tg { width: 40px; height: 22px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); position: relative; flex: none; transition: background 0.15s; }
+.tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-soft); transition: transform 0.15s, background 0.15s; }
+.opt input:checked + .tg { background: var(--accent); border-color: var(--accent); }
+.opt input:checked + .tg::after { transform: translateX(18px); background: var(--accent-ink); }
+.opt small { display: block; color: var(--ink-soft); font-size: 0.78rem; }
+.reset { color: var(--bad); }
+.note { margin: 0; font-size: 0.78rem; color: var(--ink-soft); }
+.status { padding: 40px 12px; text-align: center; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .inner, .bar i, .tg, .tg::after { transition: none; } }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>漢字 플래시카드</h1>
+    <p>한국어문회 8급~1급 · 3,500자</p>
+  </header>
+
+  <div class="grid">
+    <section class="study" aria-label="학습 카드">
+      <div class="meter">
+        <span id="pos">0 / 0</span>
+        <div class="bar" aria-hidden="true"><i id="barfill"></i></div>
+        <span id="known">외움 0</span>
+      </div>
+
+      <div class="stage" id="stage">
+        <button type="button" id="card" class="card" aria-label="카드 뒤집기">
+          <div class="inner">
+            <div class="face front" id="front"></div>
+            <div class="face back" id="back" aria-hidden="true"></div>
+          </div>
+        </button>
+        <div class="done" id="done" hidden></div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="undo">되돌리기</button>
+        <button type="button" class="btn no" id="no">모르겠어요</button>
+        <button type="button" class="btn yes" id="yes">알아요</button>
+      </div>
+      <p class="hint">스페이스 뒤집기 · ← 모르겠어요 · → 알아요 · Z 되돌리기</p>
+    </section>
+
+    <aside class="settings" aria-label="설정">
+      <div>
+        <h2>급수</h2>
+        <div class="chips" id="chips"></div>
+        <div class="tools">
+          <select id="upto" aria-label="급수까지 한 번에 선택"></select>
+          <button type="button" class="mini" id="selall">전체</button>
+        </div>
+      </div>
+
+      <div>
+        <h2>문제 방식</h2>
+        <div class="seg" role="radiogroup" aria-label="문제 방식">
+          <label><input type="radio" name="dir" id="dir-h" value="h2m" checked><span>한자 → 훈음</span></label>
+          <label><input type="radio" name="dir" id="dir-m" value="m2h"><span>훈음 → 한자</span></label>
+        </div>
+      </div>
+
+      <div>
+        <h2>옵션</h2>
+        <label class="opt"><span>섞기</span><input type="checkbox" id="shuffle" checked><span class="tg"></span></label>
+        <label class="opt"><span>외운 한자 제외<small>알아요로 표시한 카드는 건너뜁니다</small></span><input type="checkbox" id="skipknown"><span class="tg"></span></label>
+      </div>
+
+      <div>
+        <h2>기록</h2>
+        <button type="button" class="mini reset" id="resetprog">외움 기록 초기화</button>
+        <p class="note" style="margin-top:8px">기록은 이 브라우저에만 저장됩니다. 급수는 해당 급수에서 새로 배정된 한자만 담고 있어, 상위 급수 시험은 하위 급수도 함께 선택하세요.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+(function () {
+  var LEVELS = ['8급','7급Ⅱ','7급','6급Ⅱ','6급','5급Ⅱ','5급','4급Ⅱ','4급','3급Ⅱ','3급','2급','1급'];
+  var KEY_KNOWN = 'hanja-known-v1', KEY_PREF = 'hanja-prefs-v1';
+  var cards = [], known = {}, selected = {}, queue = [], pos = 0, flipped = false;
+  var sessYes = [], sessNo = [], history = [];
+
+  function $(id) { return document.getElementById(id); }
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  known = load(KEY_KNOWN, {});
+  var prefs = load(KEY_PREF, { sel: [0], dir: 'h2m', shuffle: true, skip: false });
+  (prefs.sel || [0]).forEach(function (i) { selected[i] = true; });
+  $('dir-' + (prefs.dir === 'm2h' ? 'm' : 'h')).checked = true;
+  $('shuffle').checked = prefs.shuffle !== false;
+  $('skipknown').checked = !!prefs.skip;
+
+  function savePrefs() {
+    save(KEY_PREF, { sel: Object.keys(selected).map(Number), dir: dir(), shuffle: $('shuffle').checked, skip: $('skipknown').checked });
+  }
+  function dir() { return $('dir-m').checked ? 'm2h' : 'h2m'; }
+
+  function readings(c, big) {
+    return c.m.map(function (r) {
+      return '<div class="rd' + (big ? ' big' : '') + '"><span class="hun">' + r[0] + '</span><span class="eum">' + r[1] + '</span></div>';
+    }).join('');
+  }
+  function meta(c) { return '부수 ' + c.r + ' · 총 ' + c.s + '획'; }
+  function tag(c, extra) { return '<div class="tag"><b>' + LEVELS[c.l] + '</b><span>' + (extra || '') + '</span></div>'; }
+
+  function renderCard() {
+    var c = queue[pos];
+    if (!c) return;
+    var h2m = dir() === 'h2m';
+    var n = (pos + 1) + ' / ' + queue.length;
+    if (h2m) {
+      $('front').innerHTML = tag(c, n) + '<div class="hanja xl">' + c.h + '</div><span class="cue">훈과 음은?</span>';
+      $('back').innerHTML = tag(c, n) + '<div class="hanja md">' + c.h + '</div>' + readings(c, true) + '<div class="meta">' + meta(c) + '</div>';
+    } else {
+      $('front').innerHTML = tag(c, n) + readings(c, true) + '<span class="cue">어떤 한자일까요?</span>';
+      $('back').innerHTML = tag(c, n) + '<div class="hanja xl">' + c.h + '</div>' + readings(c, false) + '<div class="meta">' + meta(c) + '</div>';
+    }
+    $('card').setAttribute('aria-label', '카드 뒤집기: ' + (h2m ? c.h : c.m.map(function (r) { return r[0] + ' ' + r[1]; }).join(', ')));
+  }
+
+  function setFlipped(f, instant) {
+    flipped = f;
+    var el = $('card');
+    if (instant) el.classList.add('no-anim');
+    el.classList.toggle('flipped', f);
+    $('front').setAttribute('aria-hidden', f ? 'true' : 'false');
+    $('back').setAttribute('aria-hidden', f ? 'false' : 'true');
+    if (instant) { void el.offsetWidth; el.classList.remove('no-anim'); }
+  }
+
+  function countKnownInSelection() {
+    var n = 0, t = 0;
+    cards.forEach(function (c) { if (selected[c.l]) { t++; if (known[c.h]) n++; } });
+    return [n, t];
+  }
+
+  function renderMeter() {
+    var total = queue.length;
+    $('pos').textContent = Math.min(pos, total) + ' / ' + total;
+    $('barfill').style.width = (total ? (pos / total) * 100 : 0) + '%';
+    var k = countKnownInSelection();
+    $('known').textContent = '외움 ' + k[0] + ' / ' + k[1];
+    $('undo').disabled = history.length === 0;
+    var active = pos < total;
+    $('yes').disabled = !active; $('no').disabled = !active;
+  }
+
+  function renderChips() {
+    var per = {};
+    cards.forEach(function (c) {
+      var p = per[c.l] || (per[c.l] = [0, 0]);
+      p[1]++; if (known[c.h]) p[0]++;
+    });
+    $('chips').innerHTML = LEVELS.map(function (name, i) {
+      var p = per[i] || [0, 0];
+      return '<button type="button" class="chip" data-i="' + i + '" aria-pressed="' + (!!selected[i]) + '"><span class="lv">' + name +
+        '</span><span class="ct">' + p[0] + ' / ' + p[1] + '</span></button>';
+    }).join('');
+  }
+
+  function shuffleArr(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  function startSession(list) {
+    queue = list || cards.filter(function (c) {
+      return selected[c.l] && !($('skipknown').checked && known[c.h]);
+    });
+    if ($('shuffle').checked) shuffleArr(queue);
+    pos = 0; sessYes = []; sessNo = []; history = [];
+    showCurrent(true);
+  }
+
+  function showCurrent(instant) {
+    renderChips();
+    if (pos >= queue.length) { showDone(); renderMeter(); return; }
+    $('done').hidden = true; $('card').hidden = false;
+    setFlipped(false, true);
+    renderCard();
+    renderMeter();
+  }
+
+  function showDone() {
+    $('card').hidden = true;
+    var d = $('done'); d.hidden = false;
+    if (!queue.length) {
+      d.innerHTML = '<h2>카드가 없어요</h2><p>선택한 급수에 풀 카드가 없습니다. 급수를 더 고르거나 “외운 한자 제외”를 꺼 보세요.</p>';
+      return;
+    }
+    d.innerHTML = '<h2>한 바퀴 끝</h2><div class="score">' + sessYes.length + ' / ' + queue.length + '</div><p>알아요 ' + sessYes.length + '장 · 모르겠어요 ' + sessNo.length + '장</p>' +
+      '<div class="row"><button type="button" class="btn yes" id="again-no"' + (sessNo.length ? '' : ' disabled') + '>모르는 ' + sessNo.length + '장 다시</button>' +
+      '<button type="button" class="btn" id="again-all">처음부터</button></div>';
+    $('again-no').onclick = function () { startSession(sessNo.slice()); };
+    $('again-all').onclick = function () { startSession(); };
+  }
+
+  function mark(yes) {
+    var c = queue[pos];
+    if (!c) return;
+    history.push({ c: c, was: !!known[c.h], yes: yes });
+    if (yes) { known[c.h] = 1; sessYes.push(c); } else { delete known[c.h]; sessNo.push(c); }
+    save(KEY_KNOWN, known);
+    pos++;
+    showCurrent();
+  }
+
+  function undo() {
+    var hst = history.pop();
+    if (!hst) return;
+    pos--;
+    if (hst.was) known[hst.c.h] = 1; else delete known[hst.c.h];
+    var list = hst.yes ? sessYes : sessNo;
+    var i = list.lastIndexOf(hst.c); if (i >= 0) list.splice(i, 1);
+    save(KEY_KNOWN, known);
+    showCurrent();
+  }
+
+  function flip() { if (pos < queue.length) setFlipped(!flipped); }
+
+  $('card').addEventListener('click', flip);
+  $('yes').addEventListener('click', function () { mark(true); });
+  $('no').addEventListener('click', function () { mark(false); });
+  $('undo').addEventListener('click', undo);
+
+  document.addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName;
+    if (t === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (t === 'BUTTON' && e.target.id !== 'card') return;
+      e.preventDefault(); flip();
+    } else if (e.key === 'ArrowRight') { e.preventDefault(); mark(true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); mark(false); }
+    else if (e.key === 'z' || e.key === 'Z' || e.key === 'ㅋ') { undo(); }
+  });
+
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    var i = +b.getAttribute('data-i');
+    if (selected[i]) delete selected[i]; else selected[i] = true;
+    savePrefs(); startSession();
+  });
+  $('selall').addEventListener('click', function () {
+    var all = Object.keys(selected).length === LEVELS.length;
+    selected = {};
+    if (!all) LEVELS.forEach(function (_, i) { selected[i] = true; }); else selected[0] = true;
+    savePrefs(); startSession();
+  });
+  $('upto').addEventListener('change', function () {
+    var v = this.value; if (v === '') return;
+    selected = {};
+    for (var i = 0; i <= +v; i++) selected[i] = true;
+    this.value = '';
+    savePrefs(); startSession();
+  });
+  ['dir-h', 'dir-m', 'shuffle', 'skipknown'].forEach(function (id) {
+    $(id).addEventListener('change', function () { savePrefs(); startSession(); });
+  });
+  $('resetprog').addEventListener('click', function () {
+    var b = this;
+    if (b.getAttribute('data-arm') !== '1') {
+      b.setAttribute('data-arm', '1'); b.textContent = '한 번 더 누르면 모두 지워집니다';
+      setTimeout(function () { b.removeAttribute('data-arm'); b.textContent = '외움 기록 초기화'; }, 3500);
+      return;
+    }
+    known = {}; save(KEY_KNOWN, known);
+    b.removeAttribute('data-arm'); b.textContent = '외움 기록 초기화';
+    startSession();
+  });
+
+  var upto = '<option value="">급수까지 한 번에 선택…</option>' + LEVELS.map(function (n, i) { return '<option value="' + i + '">8급 ~ ' + n + '</option>'; }).join('');
+  $('upto').innerHTML = upto;
+
+  $('front').innerHTML = '<div class="status">불러오는 중…</div>';
+  $('yes').disabled = true; $('no').disabled = true; $('undo').disabled = true;
+  renderChips();
+
+  fetch('cards.json').then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (data) {
+    cards = data;
+    startSession();
+  }).catch(function () {
+    $('front').innerHTML = '<div class="status">한자 데이터를 불러오지 못했어요. 페이지를 새로고침해 주세요.</div>';
+  });
+})();
+</script>
+
+</body></html>
